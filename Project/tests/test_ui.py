@@ -29,6 +29,7 @@ class InterfaceTests(unittest.TestCase):
             yield from self.widgets(child)
 
     def click(self, text):
+        self.root.update()
         button = next(w for w in self.widgets() if isinstance(w, ttk.Button) and w.cget("text") == text)
         button.invoke()
 
@@ -108,3 +109,27 @@ class InterfaceTests(unittest.TestCase):
             self.click("Khôi phục")
         self.assertEqual(self.app.path, target)
         self.assertEqual(self.app.session.search()[0].service, "Đào tạo")
+
+    def test_filter_selection_and_narrow_layout(self):
+        self.create()
+        for service in ("Thư thử", "Lịch thử"):
+            self.app.session.put(service, "demo", "fixture")
+        self.app.dashboard()
+        search = self.fields()[0]
+        table = next(w for w in self.widgets() if isinstance(w, ttk.Treeview))
+        delete = next(w for w in self.widgets() if isinstance(w, ttk.Button) and w.cget("text") == "Xóa")
+        self.assertTrue(delete.instate(["disabled"]))
+        search.insert(0, "LỊCH")
+        self.assertEqual(len(table.get_children()), 1)
+        self.assertEqual(table.item(table.get_children()[0])["values"][0], "Lịch thử")
+        table.selection_set(table.get_children()[0])
+        self.root.update()
+        self.assertFalse(delete.instate(["disabled"]))
+        self.root.deiconify()
+        self.root.geometry("720x550")
+        self.root.update()
+        self.assertTrue(self.app.compact)
+        self.assertLessEqual(delete.winfo_rootx() + delete.winfo_width(),
+                             self.root.winfo_rootx() + self.root.winfo_width())
+        self.click("Khóa kho")
+        self.assertIsNone(self.app.session)
