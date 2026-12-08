@@ -1,0 +1,14 @@
+{
+  "name": "kho-ca-nhan-vault-art",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild vault-scene.js --bundle --format=iife --minify --outfile=vault.bundle.js"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

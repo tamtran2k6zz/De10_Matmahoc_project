@@ -122,6 +122,9 @@ class InterfaceTests(unittest.TestCase):
         search.insert(0, "LỊCH")
         self.assertEqual(len(table.get_children()), 1)
         self.assertEqual(table.item(table.get_children()[0])["values"][0], "Lịch thử")
+        self.click("Xóa bộ lọc")
+        self.assertEqual(search.get(), "")
+        self.assertEqual(len(table.get_children()), 2)
         table.selection_set(table.get_children()[0])
         self.root.update()
         self.assertFalse(delete.instate(["disabled"]))
@@ -133,3 +136,45 @@ class InterfaceTests(unittest.TestCase):
                              self.root.winfo_rootx() + self.root.winfo_width())
         self.click("Khóa kho")
         self.assertIsNone(self.app.session)
+
+    def test_three_scene_tracks_lock_state_and_viewport(self):
+        from vault_art import projected_faces
+
+        self.root.deiconify()
+        self.root.update()
+        self.assertTrue(self.app.art.find_withtag("model"))
+        locked = projected_faces(False, 0)
+        self.assertNotEqual(locked, projected_faces(False, 8))
+        self.create()
+        self.root.update()
+        self.assertTrue(self.app.art.opened)
+        self.assertNotEqual(locked, projected_faces(True, 0))
+        self.root.geometry("720x550")
+        self.click("Thêm tài khoản")
+        self.app.notify("Thông báo kiểm thử.")
+        self.root.update()
+        self.assertFalse(self.app.art.winfo_ismapped())
+        for label in ("Lưu tài khoản", "Sinh mật khẩu"):
+            button = next(w for w in self.widgets() if isinstance(w, ttk.Button) and w.cget("text") == label)
+            self.assertTrue(button.winfo_ismapped())
+            self.assertLessEqual(button.winfo_rooty() + button.winfo_height(),
+                                 self.root.winfo_rooty() + self.root.winfo_height())
+        self.root.geometry("1080x690")
+        self.click("Khóa kho")
+        self.root.update()
+        self.assertFalse(self.app.art.opened)
+        self.assertTrue(self.app.art.find_withtag("model"))
+
+    def test_lock_clears_only_clipboard_content_owned_by_the_app(self):
+        # Use an isolated clipboard so the test cannot erase the user's data.
+        clipboard = []
+        with patch.object(self.root, "clipboard_clear", side_effect=clipboard.clear), \
+             patch.object(self.root, "clipboard_append", side_effect=clipboard.append), \
+             patch.object(self.root, "clipboard_get", side_effect=lambda: clipboard[-1]):
+            for replaced in (False, True):
+                self.app.copy_secret("demo")
+                if replaced:
+                    clipboard[:] = ["new copy"]
+                self.app.lock()
+                self.assertEqual(clipboard, ["new copy"] if replaced else [])
+                self.assertIsNone(self.app._clip_secret)
